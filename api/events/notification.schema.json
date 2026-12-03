@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NotificationRequested",
+  "$comment": "S2 создаёт задание одновременно с записью перехода инцидента. S5 читает и отправляет письмо. Метаданные очереди, аренда и состояние описаны в db/postgres.sql.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["from", "to", "subject", "text"],
+  "properties": {
+    "from": {"type": "string", "format": "email", "maxLength": 254},
+    "to": {"type": "string", "format": "email", "maxLength": 254},
+    "subject": {"type": "string", "minLength": 1, "maxLength": 160},
+    "text": {"type": "string", "minLength": 1, "maxLength": 4000}
+  }
+}

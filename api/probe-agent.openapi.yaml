@@ -1,0 +1,221 @@
+openapi: "3.1.0"
+info:
+  title: "probe-agent"
+  version: "1.0.0"
+  description: "Внутренний интерфейс между round-service и региональными узлами. Внешний таймаут сайта, ошибка DNS или неожиданный статус возвращаются результатом измерения в HTTP 200. Ошибки самого узла идут отдельным HTTP-кодом. Тело проверяемого сайта и права проекта в контракт не входят."
+security: [{"internalMTLS": []}]
+paths:
+  "/internal/probes":
+    post:
+      operationId: "runProbe"
+      x-scenarios: ["S2"]
+      summary: "Выполнить один региональный GET и вернуть измерение"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProbeRequest"
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeResult"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "503":
+          $ref: "#/components/responses/Http503"
+  "/internal/health":
+    get:
+      operationId: "getProbeHealth"
+      x-scenarios: ["S2", "S3"]
+      summary: "Проверить готовность узла для диагностики и планирования"
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeHealth"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "503":
+          $ref: "#/components/responses/Http503"
+components:
+  securitySchemes:
+    internalMTLS:
+      type: "mutualTLS"
+  schemas:
+    Error:
+      type: "object"
+      additionalProperties: false
+      required: ["code", "message", "requestId"]
+      properties:
+        code:
+          type: "string"
+          maxLength: 64
+        message:
+          type: "string"
+          maxLength: 256
+        requestId:
+          type: "string"
+          maxLength: 64
+    ProbeRequest:
+      type: "object"
+      additionalProperties: false
+      required: ["monitorId", "scheduledAt", "version", "url", "timeoutMs", "maxResponseBytes", "expectedCodes"]
+      properties:
+        monitorId:
+          type: "string"
+          format: "uuid"
+        scheduledAt:
+          type: "string"
+          format: "date-time"
+          description: "UTC, RFC 3339"
+        version:
+          type: "integer"
+          minimum: 1
+          format: "int64"
+        url:
+          type: "string"
+          format: "uri"
+          maxLength: 2048
+          pattern: "^https?://"
+        timeoutMs:
+          type: "integer"
+          const: 5000
+        maxResponseBytes:
+          type: "integer"
+          const: 1048576
+        expectedCodes:
+          type: "array"
+          items:
+            type: "integer"
+            minimum: 100
+            maximum: 599
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+    ProbeResult:
+      type: "object"
+      additionalProperties: false
+      required: ["monitorId", "scheduledAt", "version", "nodeId", "region", "beganAt", "result"]
+      properties:
+        monitorId:
+          type: "string"
+          format: "uuid"
+        scheduledAt:
+          type: "string"
+          format: "date-time"
+          description: "UTC, RFC 3339"
+        version:
+          type: "integer"
+          minimum: 1
+          format: "int64"
+        nodeId:
+          type: "string"
+          maxLength: 32
+        region:
+          type: "string"
+          enum: ["eu", "na", "asia"]
+        beganAt:
+          anyOf:
+            - {"type": "string", "format": "date-time", "description": "UTC, RFC 3339"}
+            - {"type": "null"}
+        result:
+          $ref: "#/components/schemas/RegionalResult"
+    RegionalResult:
+      type: "object"
+      additionalProperties: false
+      required: ["region", "outcome", "httpStatus", "reason", "durationMs"]
+      properties:
+        region:
+          type: "string"
+          enum: ["eu", "na", "asia"]
+        outcome:
+          type: "string"
+          enum: ["ok", "failed", "unsupported", "missing"]
+        httpStatus:
+          anyOf:
+            - {"type": "integer", "minimum": 100, "maximum": 599}
+            - {"type": "null"}
+        reason:
+          anyOf:
+            - {"type": "string", "enum": ["unexpected_status", "dns", "connect", "tls", "read", "timeout", "body_limit", "address_disallowed", "missing"]}
+            - {"type": "null"}
+        durationMs:
+          anyOf:
+            - {"type": "integer", "minimum": 0, "maximum": 5000}
+            - {"type": "null"}
+    ProbeHealth:
+      type: "object"
+      additionalProperties: false
+      required: ["nodeId", "region", "ready"]
+      properties:
+        nodeId:
+          type: "string"
+          maxLength: 32
+        region:
+          type: "string"
+          enum: ["eu", "na", "asia"]
+        ready:
+          type: "boolean"
+  responses:
+    Http400:
+      description: "Некорректные поля, заголовок или диапазон"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http401:
+      description: "Учётные данные отсутствуют или недействительны"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http403:
+      description: "Доступ запрещён"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http429:
+      description: "Превышен лимит запросов"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+      headers:
+        Retry-After:
+          description: "Рекомендуемая пауза в секундах, если доступна"
+          schema:
+            type: "integer"
+            minimum: 0
+    Http500:
+      description: "Внутренняя ошибка"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http503:
+      description: "Сервис временно недоступен"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

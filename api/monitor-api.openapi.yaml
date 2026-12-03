@@ -1,0 +1,823 @@
+openapi: "3.1.0"
+info:
+  title: "monitor-api"
+  version: "1.0.0"
+  description: "Публичный интерфейс через gateway и тот же HTTP-интерфейс за ним. JWT несёт идентификатор пользователя и административные полномочия. Права на проект проверяются в БД для каждой операции. Неперечисленные методы возвращают 405. Все ошибки приложения и шлюза имеют общую форму."
+security: [{"userToken": []}]
+paths:
+  "/v1/projects/{projectId}/monitors":
+    post:
+      operationId: "createMonitor"
+      x-scenarios: ["S1"]
+      summary: "Создать монитор"
+      parameters:
+        - {"name": "projectId", "in": "path", "required": true, "description": "Идентификатор проекта", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "Idempotency-Key", "in": "header", "required": true, "description": "Ключ попыток одной операции. Хранится 24 часа.", "schema": {"type": "string", "format": "uuid"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MonitorSettings"
+      responses:
+        "201":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Monitor"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "404":
+          $ref: "#/components/responses/Http404"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "502":
+          $ref: "#/components/responses/Http502"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+        "409":
+          $ref: "#/components/responses/Http409"
+        "413":
+          $ref: "#/components/responses/Http413"
+        "422":
+          $ref: "#/components/responses/Http422"
+    get:
+      operationId: "listMonitorStates"
+      x-scenarios: ["S3"]
+      summary: "Вернуть состояния мониторов в проекте"
+      parameters:
+        - {"name": "projectId", "in": "path", "required": true, "description": "Идентификатор проекта", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "state", "in": "query", "required": false, "description": "Фильтр по состоянию", "schema": {"type": "string", "enum": ["no_data", "healthy", "suspect", "down", "unknown", "paused"]}}
+        - {"name": "cursor", "in": "query", "required": false, "description": "Курсор следующей страницы", "schema": {"type": "string", "minLength": 1, "maxLength": 384, "description": "Непрозрачный курсор, привязанный к запросу"}}
+        - {"name": "limit", "in": "query", "required": false, "description": "Размер страницы", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 100}}
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonitorPage"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "404":
+          $ref: "#/components/responses/Http404"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "502":
+          $ref: "#/components/responses/Http502"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+  "/v1/projects/{projectId}/monitors/{monitorId}":
+    put:
+      operationId: "replaceMonitor"
+      x-scenarios: ["S1"]
+      summary: "Заменить настройки монитора"
+      parameters:
+        - {"name": "projectId", "in": "path", "required": true, "description": "Идентификатор проекта", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "monitorId", "in": "path", "required": true, "description": "Идентификатор монитора", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "Idempotency-Key", "in": "header", "required": true, "description": "Ключ попыток одной операции. Хранится 24 часа.", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "If-Match", "in": "header", "required": true, "description": "Ожидаемая версия в кавычках. Несовпадение даёт 409.", "schema": {"type": "string", "pattern": "^\"[1-9][0-9]*\"$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MonitorSettings"
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Monitor"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "404":
+          $ref: "#/components/responses/Http404"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "502":
+          $ref: "#/components/responses/Http502"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+        "409":
+          $ref: "#/components/responses/Http409"
+        "413":
+          $ref: "#/components/responses/Http413"
+        "422":
+          $ref: "#/components/responses/Http422"
+    delete:
+      operationId: "deleteMonitor"
+      x-scenarios: ["S1"]
+      summary: "Удалить монитор из активной конфигурации"
+      parameters:
+        - {"name": "projectId", "in": "path", "required": true, "description": "Идентификатор проекта", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "monitorId", "in": "path", "required": true, "description": "Идентификатор монитора", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "Idempotency-Key", "in": "header", "required": true, "description": "Ключ попыток одной операции. Хранится 24 часа.", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "If-Match", "in": "header", "required": true, "description": "Ожидаемая версия в кавычках. Несовпадение даёт 409.", "schema": {"type": "string", "pattern": "^\"[1-9][0-9]*\"$"}}
+      responses:
+        "204":
+          description: "Успешное выполнение"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "404":
+          $ref: "#/components/responses/Http404"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "502":
+          $ref: "#/components/responses/Http502"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+        "409":
+          $ref: "#/components/responses/Http409"
+        "413":
+          $ref: "#/components/responses/Http413"
+        "422":
+          $ref: "#/components/responses/Http422"
+  "/v1/projects/{projectId}/monitors/{monitorId}/pause":
+    put:
+      operationId: "setMonitorPaused"
+      x-scenarios: ["S1"]
+      summary: "Поставить монитор на паузу или снять с неё"
+      parameters:
+        - {"name": "projectId", "in": "path", "required": true, "description": "Идентификатор проекта", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "monitorId", "in": "path", "required": true, "description": "Идентификатор монитора", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "Idempotency-Key", "in": "header", "required": true, "description": "Ключ попыток одной операции. Хранится 24 часа.", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "If-Match", "in": "header", "required": true, "description": "Ожидаемая версия в кавычках. Несовпадение даёт 409.", "schema": {"type": "string", "pattern": "^\"[1-9][0-9]*\"$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Pause"
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Monitor"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "404":
+          $ref: "#/components/responses/Http404"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "502":
+          $ref: "#/components/responses/Http502"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+        "409":
+          $ref: "#/components/responses/Http409"
+        "413":
+          $ref: "#/components/responses/Http413"
+        "422":
+          $ref: "#/components/responses/Http422"
+  "/v1/projects/{projectId}/access":
+    put:
+      operationId: "replaceProjectAccess"
+      x-scenarios: ["S1"]
+      summary: "Заменить список наблюдателей проекта"
+      parameters:
+        - {"name": "projectId", "in": "path", "required": true, "description": "Идентификатор проекта", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "Idempotency-Key", "in": "header", "required": true, "description": "Ключ попыток одной операции. Хранится 24 часа.", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "If-Match", "in": "header", "required": true, "description": "Ожидаемая версия в кавычках. Несовпадение даёт 409.", "schema": {"type": "string", "pattern": "^\"[1-9][0-9]*\"$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessChange"
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectAccess"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "404":
+          $ref: "#/components/responses/Http404"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "502":
+          $ref: "#/components/responses/Http502"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+        "409":
+          $ref: "#/components/responses/Http409"
+        "413":
+          $ref: "#/components/responses/Http413"
+        "422":
+          $ref: "#/components/responses/Http422"
+  "/v1/projects/{projectId}/monitors/{monitorId}/history":
+    get:
+      operationId: "getMonitorHistory"
+      x-scenarios: ["S4"]
+      summary: "Вернуть историю проверок, инцидентов и отправок"
+      parameters:
+        - {"name": "projectId", "in": "path", "required": true, "description": "Идентификатор проекта", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "monitorId", "in": "path", "required": true, "description": "Идентификатор монитора", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "from", "in": "query", "required": true, "description": "Начало интервала включительно", "schema": {"type": "string", "format": "date-time", "description": "UTC, RFC 3339"}}
+        - {"name": "to", "in": "query", "required": true, "description": "Конец интервала исключительно", "schema": {"type": "string", "format": "date-time", "description": "UTC, RFC 3339"}}
+        - {"name": "resolution", "in": "query", "required": true, "description": "raw: до 24 ч в пределах 7 суток. hour: до 90 суток.", "schema": {"type": "string", "enum": ["raw", "hour"]}}
+        - {"name": "eventsCursor", "in": "query", "required": false, "description": "Курсор страницы инцидентов и писем", "schema": {"type": "string", "minLength": 1, "maxLength": 384, "description": "Непрозрачный курсор, привязанный к запросу"}}
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/History"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "404":
+          $ref: "#/components/responses/Http404"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "502":
+          $ref: "#/components/responses/Http502"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+        "422":
+          $ref: "#/components/responses/Http422"
+  "/v1/admin/probe-nodes":
+    get:
+      operationId: "listProbeNodes"
+      x-scenarios: ["S3"]
+      summary: "Показать состояние региональных узлов"
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeNodeList"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "404":
+          $ref: "#/components/responses/Http404"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "502":
+          $ref: "#/components/responses/Http502"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+  "/v1/admin/probe-nodes/{nodeId}":
+    put:
+      operationId: "setProbeNodeEnabled"
+      x-scenarios: ["S1"]
+      summary: "Разрешить или запретить назначения узлу"
+      parameters:
+        - {"name": "nodeId", "in": "path", "required": true, "description": "Идентификатор узла", "schema": {"type": "string", "maxLength": 32}}
+        - {"name": "Idempotency-Key", "in": "header", "required": true, "description": "Ключ попыток одной операции. Хранится 24 часа.", "schema": {"type": "string", "format": "uuid"}}
+        - {"name": "If-Match", "in": "header", "required": true, "description": "Ожидаемая версия в кавычках. Несовпадение даёт 409.", "schema": {"type": "string", "pattern": "^\"[1-9][0-9]*\"$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProbeNodeChange"
+      responses:
+        "200":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeNode"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "404":
+          $ref: "#/components/responses/Http404"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "502":
+          $ref: "#/components/responses/Http502"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+        "409":
+          $ref: "#/components/responses/Http409"
+        "413":
+          $ref: "#/components/responses/Http413"
+        "422":
+          $ref: "#/components/responses/Http422"
+components:
+  securitySchemes:
+    userToken:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Error:
+      type: "object"
+      additionalProperties: false
+      required: ["code", "message", "requestId"]
+      properties:
+        code:
+          type: "string"
+          maxLength: 64
+        message:
+          type: "string"
+          maxLength: 256
+        requestId:
+          type: "string"
+          maxLength: 64
+    MonitorSettings:
+      type: "object"
+      additionalProperties: false
+      required: ["url", "recipientIds"]
+      properties:
+        url:
+          type: "string"
+          format: "uri"
+          maxLength: 2048
+          pattern: "^https?://"
+        expectedCodes:
+          type: "array"
+          items:
+            type: "integer"
+            minimum: 100
+            maximum: 599
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+        recipientIds:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+          maxItems: 5
+          uniqueItems: true
+    Pause:
+      type: "object"
+      additionalProperties: false
+      required: ["paused"]
+      properties:
+        paused:
+          type: "boolean"
+    AccessChange:
+      type: "object"
+      additionalProperties: false
+      required: ["observers"]
+      properties:
+        observers:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: false
+            required: ["userId", "email"]
+            properties:
+              userId:
+                type: "string"
+                format: "uuid"
+              email:
+                type: "string"
+                format: "email"
+                maxLength: 254
+          maxItems: 100
+    ProjectAccess:
+      type: "object"
+      additionalProperties: false
+      required: ["projectId", "version", "observers"]
+      properties:
+        projectId:
+          type: "string"
+          format: "uuid"
+        version:
+          type: "integer"
+          minimum: 1
+          format: "int64"
+        observers:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: false
+            required: ["userId", "email"]
+            properties:
+              userId:
+                type: "string"
+                format: "uuid"
+              email:
+                type: "string"
+                format: "email"
+                maxLength: 254
+          maxItems: 100
+    Monitor:
+      type: "object"
+      additionalProperties: false
+      required: ["id", "projectId", "version", "settings", "paused"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        projectId:
+          type: "string"
+          format: "uuid"
+        version:
+          type: "integer"
+          minimum: 1
+          format: "int64"
+        settings:
+          $ref: "#/components/schemas/MonitorSettings"
+        paused:
+          type: "boolean"
+    ProbeNodeChange:
+      type: "object"
+      additionalProperties: false
+      required: ["enabled"]
+      properties:
+        enabled:
+          type: "boolean"
+    ProbeNode:
+      type: "object"
+      additionalProperties: false
+      required: ["nodeId", "region", "enabled", "healthy", "observedAt", "version"]
+      properties:
+        nodeId:
+          type: "string"
+          maxLength: 32
+        region:
+          type: "string"
+          enum: ["eu", "na", "asia"]
+        enabled:
+          type: "boolean"
+        healthy:
+          type: "boolean"
+        observedAt:
+          anyOf:
+            - {"type": "string", "format": "date-time", "description": "UTC, RFC 3339"}
+            - {"type": "null"}
+        version:
+          type: "integer"
+          minimum: 1
+          format: "int64"
+    ProbeNodeList:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/ProbeNode"
+          maxItems: 6
+    RegionalResult:
+      type: "object"
+      additionalProperties: false
+      required: ["region", "outcome", "httpStatus", "reason", "durationMs"]
+      properties:
+        region:
+          type: "string"
+          enum: ["eu", "na", "asia"]
+        outcome:
+          type: "string"
+          enum: ["ok", "failed", "unsupported", "missing"]
+        httpStatus:
+          anyOf:
+            - {"type": "integer", "minimum": 100, "maximum": 599}
+            - {"type": "null"}
+        reason:
+          anyOf:
+            - {"type": "string", "enum": ["unexpected_status", "dns", "connect", "tls", "read", "timeout", "body_limit", "address_disallowed", "missing"]}
+            - {"type": "null"}
+        durationMs:
+          anyOf:
+            - {"type": "integer", "minimum": 0, "maximum": 5000}
+            - {"type": "null"}
+    MonitorStatus:
+      type: "object"
+      additionalProperties: false
+      required: ["monitorId", "url", "version", "state", "lastRoundAt", "stale", "incidentId", "regional"]
+      properties:
+        monitorId:
+          type: "string"
+          format: "uuid"
+        url:
+          type: "string"
+          format: "uri"
+          maxLength: 2048
+        version:
+          type: "integer"
+          minimum: 1
+          format: "int64"
+        state:
+          type: "string"
+          enum: ["no_data", "healthy", "suspect", "down", "unknown", "paused"]
+        lastRoundAt:
+          anyOf:
+            - {"type": "string", "format": "date-time", "description": "UTC, RFC 3339"}
+            - {"type": "null"}
+        stale:
+          type: "boolean"
+        incidentId:
+          anyOf:
+            - {"type": "string", "format": "uuid"}
+            - {"type": "null"}
+        regional:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/RegionalResult"
+          maxItems: 3
+        settings:
+          $ref: "#/components/schemas/MonitorSettings"
+    MonitorPage:
+      type: "object"
+      additionalProperties: false
+      required: ["items", "nextCursor"]
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/MonitorStatus"
+          maxItems: 100
+        nextCursor:
+          anyOf:
+            - {"type": "string", "minLength": 1, "maxLength": 384, "description": "Непрозрачный курсор, привязанный к запросу"}
+            - {"type": "null"}
+        access:
+          $ref: "#/components/schemas/ProjectAccess"
+    TimedResult:
+      type: "object"
+      additionalProperties: false
+      required: ["scheduledAt", "result"]
+      properties:
+        scheduledAt:
+          type: "string"
+          format: "date-time"
+          description: "UTC, RFC 3339"
+        result:
+          $ref: "#/components/schemas/RegionalResult"
+    HourPoint:
+      type: "object"
+      additionalProperties: false
+      required: ["hour", "region", "ok", "failed", "missing", "unsupported", "timeouts", "p50Ms", "p95Ms", "p99Ms"]
+      properties:
+        hour:
+          type: "string"
+          format: "date-time"
+          description: "UTC, RFC 3339"
+        region:
+          type: "string"
+          enum: ["eu", "na", "asia"]
+        ok:
+          type: "integer"
+          minimum: 0
+        failed:
+          type: "integer"
+          minimum: 0
+        missing:
+          type: "integer"
+          minimum: 0
+        unsupported:
+          type: "integer"
+          minimum: 0
+        timeouts:
+          type: "integer"
+          minimum: 0
+        p50Ms:
+          anyOf:
+            - {"type": "integer", "minimum": 0, "maximum": 5000}
+            - {"type": "null"}
+        p95Ms:
+          anyOf:
+            - {"type": "integer", "minimum": 0, "maximum": 5000}
+            - {"type": "null"}
+        p99Ms:
+          anyOf:
+            - {"type": "integer", "minimum": 0, "maximum": 5000}
+            - {"type": "null"}
+    Incident:
+      type: "object"
+      additionalProperties: false
+      required: ["incidentId", "openedAt", "closedAt", "kind"]
+      properties:
+        incidentId:
+          type: "string"
+          format: "uuid"
+        openedAt:
+          type: "string"
+          format: "date-time"
+          description: "UTC, RFC 3339"
+        closedAt:
+          anyOf:
+            - {"type": "string", "format": "date-time", "description": "UTC, RFC 3339"}
+            - {"type": "null"}
+        kind:
+          type: "string"
+          enum: ["open", "recovered", "monitor_disabled"]
+    NoticeStatus:
+      type: "object"
+      additionalProperties: false
+      required: ["noticeId", "incidentId", "recipientId", "kind", "state", "createdAt", "acceptedAt"]
+      properties:
+        noticeId:
+          type: "string"
+          format: "uuid"
+        incidentId:
+          type: "string"
+          format: "uuid"
+        recipientId:
+          type: "string"
+          format: "uuid"
+        kind:
+          type: "string"
+          enum: ["opened", "recovered"]
+        state:
+          type: "string"
+          enum: ["pending", "sending", "retry", "accepted", "failed", "cancelled"]
+        createdAt:
+          type: "string"
+          format: "date-time"
+          description: "UTC, RFC 3339"
+        acceptedAt:
+          anyOf:
+            - {"type": "string", "format": "date-time", "description": "UTC, RFC 3339"}
+            - {"type": "null"}
+    History:
+      type: "object"
+      additionalProperties: false
+      required: ["monitorId", "resolution", "incidents", "notices", "nextEventsCursor"]
+      properties:
+        monitorId:
+          type: "string"
+          format: "uuid"
+        resolution:
+          type: "string"
+          enum: ["raw", "hour"]
+        raw:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/TimedResult"
+          maxItems: 4320
+        hourly:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/HourPoint"
+          maxItems: 6480
+        incidents:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Incident"
+          maxItems: 100
+        notices:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/NoticeStatus"
+          maxItems: 100
+        nextEventsCursor:
+          anyOf:
+            - {"type": "string", "minLength": 1, "maxLength": 384, "description": "Непрозрачный курсор, привязанный к запросу"}
+            - {"type": "null"}
+  responses:
+    Http400:
+      description: "Некорректные поля, заголовок или диапазон"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http401:
+      description: "Учётные данные отсутствуют или недействительны"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http403:
+      description: "Доступ запрещён"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http404:
+      description: "Ресурс не найден или недоступен в этом проекте"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http409:
+      description: "Конфликт версии, ключа или состояния"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http413:
+      description: "Запрос превышает лимит"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http422:
+      description: "Данные корректны по формату, но нарушают правила операции"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http429:
+      description: "Превышен лимит запросов"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+      headers:
+        Retry-After:
+          description: "Рекомендуемая пауза в секундах, если доступна"
+          schema:
+            type: "integer"
+            minimum: 0
+    Http500:
+      description: "Внутренняя ошибка"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http502:
+      description: "Недействительный ответ следующего сервиса"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http503:
+      description: "Сервис временно недоступен"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http504:
+      description: "Сервис или прокси исчерпал таймаут"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

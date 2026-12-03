@@ -1,0 +1,163 @@
+openapi: "3.1.0"
+info:
+  title: "email-provider"
+  version: "1.0.0"
+  description: "Требуемый интерфейс европейского провайдера почты. Нужна квота не менее 110 попыток в секунду и поддержка идемпотентности. Успех означает принятие в очередь провайдера. Защита по ключу действует и при потере HTTP-ответа."
+security: [{"providerToken": []}]
+paths:
+  "/v1/email":
+    post:
+      operationId: "sendEmail"
+      x-scenarios: ["S5"]
+      summary: "Принять письмо к отправке"
+      parameters: [{"name": "Idempotency-Key", "in": "header", "required": true, "description": "Стабильный ключ уведомления. Одинаковый ключ и тело возвращают прежний messageId не менее 24 часов.", "schema": {"type": "string", "maxLength": 128}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendEmail"
+      responses:
+        "202":
+          description: "Успешное выполнение"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcceptedEmail"
+        "400":
+          $ref: "#/components/responses/Http400"
+        "401":
+          $ref: "#/components/responses/Http401"
+        "403":
+          $ref: "#/components/responses/Http403"
+        "409":
+          $ref: "#/components/responses/Http409"
+        "413":
+          $ref: "#/components/responses/Http413"
+        "422":
+          $ref: "#/components/responses/Http422"
+        "429":
+          $ref: "#/components/responses/Http429"
+        "500":
+          $ref: "#/components/responses/Http500"
+        "503":
+          $ref: "#/components/responses/Http503"
+        "504":
+          $ref: "#/components/responses/Http504"
+components:
+  securitySchemes:
+    providerToken:
+      type: "http"
+      scheme: "bearer"
+  schemas:
+    Error:
+      type: "object"
+      additionalProperties: false
+      required: ["code", "message", "requestId"]
+      properties:
+        code:
+          type: "string"
+          maxLength: 64
+        message:
+          type: "string"
+          maxLength: 256
+        requestId:
+          type: "string"
+          maxLength: 64
+    SendEmail:
+      type: "object"
+      additionalProperties: false
+      required: ["from", "to", "subject", "text"]
+      properties:
+        from:
+          type: "string"
+          format: "email"
+          maxLength: 254
+        to:
+          type: "string"
+          format: "email"
+          maxLength: 254
+        subject:
+          type: "string"
+          minLength: 1
+          maxLength: 160
+        text:
+          type: "string"
+          minLength: 1
+          maxLength: 4000
+    AcceptedEmail:
+      type: "object"
+      additionalProperties: false
+      required: ["messageId"]
+      properties:
+        messageId:
+          type: "string"
+          minLength: 1
+          maxLength: 128
+  responses:
+    Http400:
+      description: "Некорректные поля, заголовок или диапазон"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http401:
+      description: "Учётные данные отсутствуют или недействительны"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http403:
+      description: "Доступ запрещён"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http409:
+      description: "Idempotency-Key уже связан с другим телом запроса"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http413:
+      description: "Запрос превышает лимит"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http422:
+      description: "Данные корректны по формату, но нарушают правила операции"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http429:
+      description: "Превышен лимит запросов"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+      headers:
+        Retry-After:
+          description: "Рекомендуемая пауза в секундах, если доступна"
+          schema:
+            type: "integer"
+            minimum: 0
+    Http500:
+      description: "Внутренняя ошибка"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http503:
+      description: "Сервис временно недоступен"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Http504:
+      description: "Сервис или прокси исчерпал таймаут"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

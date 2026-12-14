@@ -1,0 +1,18 @@
+autoscaleEnabled: false
+replicaCount: 3
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+global:
+  defaultPodDisruptionBudget: {enabled: true}
+  proxy:
+    startupProbe: {enabled: true, failureThreshold: 120}
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: "2", memory: 1024Mi}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    nodeTaintsPolicy: Honor
+    labelSelector:
+      matchLabels: {app: istiod}

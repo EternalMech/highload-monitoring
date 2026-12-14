@@ -1,0 +1,59 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Deployment>
+title Мониторинг доступности сайтов / prod
+Person(user, "Пользователь")
+System_Ext(target, "Проверяемый сайт")
+System_Ext(mail, "Почтовый API в ЕС")
+
+Deployment_Node(eu, "Франкфурт", "AWS eu-central-1, 3 зоны") {
+  Container(lb, "Публичный NLB", "AWS, TCP 443")
+  Deployment_Node(core, "Amazon EKS, managed", "2 узла m6i.2xlarge на зону") {
+    Deployment_Node(az, "В каждой из 3 зон", "Kubernetes 1.34") {
+      Container(ingress, "istio-ingressgateway × 1", "Envoy", "TLS")
+      Container(gw, "gateway × 1", "NGINX")
+      Container(api, "monitor-api × 2..3", "Go", "HPA 6..9 на кластер")
+      Container(rounds, "round-service × 1", "Go")
+      Container(worker, "mailer × 1", "Go")
+    }
+    Container(agent, "probe-agent × 2", "Go", "Две разные зоны")
+    Container(metrics, "Prometheus × 2", "Operator + EBS", "По 100 GiB в двух зонах")
+  }
+  Deployment_Node(db, "Aurora PostgreSQL 17, managed", "3 зоны") {
+    ContainerDb(pg, "postgres", "Writer + 2 reader", "История, настройки, outbox")
+  }
+}
+
+Deployment_Node(dr, "Дублин", "AWS eu-west-1, 3 зоны") {
+  Deployment_Node(drEks, "Amazon EKS, managed", "2 узла на зону") {
+    Container(drApps, "Резерв приложений", "Helm, профиль eu", "Ingress × 3, istiod × 3, Prometheus × 2. При переключении те же 5 сервисов")
+  }
+  ContainerDb(replica, "postgres, резерв", "Aurora Global DB, managed", "Прогретый reader × 1")
+  ContainerDb(backup, "backup-store", "Aurora backups на S3, managed", "Окно 30 суток")
+}
+
+Deployment_Node(remote, "Вирджиния и Сингапур", "us-east-1 и ap-southeast-1, в каждом регионе") {
+  Container(internal, "Внутренние NLB × 2", "AWS, по одному на адрес")
+  Deployment_Node(remoteEks, "Amazon EKS, managed", "3 зоны, по 1 узлу m6i.2xlarge") {
+    Container(probes, "probe-agent × 2", "Go", "Разные зоны, один активный")
+    Container(prom, "Prometheus × 2", "Operator + EBS", "По 100 GiB")
+  }
+}
+
+Rel(user, lb, "1. API", "HTTPS")
+Rel(lb, ingress, "TCP 443")
+Rel(ingress, gw, "Маршрут /v1/")
+Rel(gw, api, "2. API", "HTTP")
+Rel(api, pg, "3. Чтение и запись", "SQL")
+Rel(rounds, pg, "4. Раунды", "SQL")
+Rel(rounds, agent, "5. Европа", "mTLS")
+Rel(rounds, internal, "5. Два региона", "VPC peering")
+Rel(internal, probes, "TCP 443, mTLS")
+Rel(agent, target, "6. GET")
+Rel(probes, target, "6. GET")
+Rel(worker, pg, "7. Очередь", "SQL")
+Rel(worker, mail, "8. Письма", "HTTPS")
+Rel(pg, replica, "Репликация", "Асинхронно")
+Rel(replica, backup, "9. Копии")
+Rel(drApps, replica, "После повышения до writer")
+@enduml

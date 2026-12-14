@@ -1,0 +1,2 @@
+image: nginx:1.28-alpine
+port: 8080

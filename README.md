@@ -4,3 +4,4 @@
 
 - [Требования и расчёт исходной нагрузки](docs/1-requirements.md)
 - [Архитектура, контракты, нагрузка и SLO](docs/2-architecture.md)
+- [Развёртывание в AWS, Helm и расчёт ресурсов](docs/3-platform.md)

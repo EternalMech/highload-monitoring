@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: workloads
+  labels: {release: monitoring}
+spec:
+  namespaceSelector:
+    matchNames: [monitor]
+  selector:
+    matchLabels: {monitoring.example.com/scrape: "true"}
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 5s
+    - port: http-envoy-prom
+      path: /stats/prometheus
+      interval: 15s
+      scrapeTimeout: 5s

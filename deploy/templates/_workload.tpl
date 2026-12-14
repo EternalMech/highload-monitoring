@@ -27,14 +27,19 @@ spec:
     metadata:
       labels:
         {{- $labels | toYaml | nindent 8 }}
+        monitoring.example.com/scrape: "true"
         sidecar.istio.io/inject: "true"
       annotations:
+        prometheus.istio.io/merge-metrics: "false"
         sidecar.istio.io/nativeSidecar: "true"
         proxy.istio.io/config: '{"holdApplicationUntilProxyStarts":true,"terminationDrainDuration":"5s"}'
         {{- if $edge }}
         checksum/config: {{ include "monitor.nginx" . | sha256sum }}
         {{- end }}
     spec:
+      {{- if $agent }}
+      serviceAccountName: probe-agent
+      {{- end }}
       terminationGracePeriodSeconds: 60
       {{- if $g.spread }}
       topologySpreadConstraints:
@@ -49,14 +54,21 @@ spec:
         - name: {{ $name }}
           image: {{ $v.image | quote }}
           ports:
-            - {name: {{ if $agent }}https{{ else }}http{{ end }}, containerPort: {{ $v.port }}}
+            - {name: http, containerPort: {{ $v.port }}}
+            {{- if not $edge }}
+            - {name: metrics, containerPort: 9090}
+            {{- end }}
             {{- if $agent }}
             - {name: health, containerPort: 8080}
             {{- end }}
           env:
+            {{- if not $edge }}
+            - {name: METRICS_ADDR, value: ":9090"}
+            {{- end }}
             - name: SITE
               value: {{ $g.site | quote }}
             {{- if $agent }}
+            - {name: PROBE_ADDR, value: ":8081"}
             - name: REGION
               value: {{ index $g.probeRegions $g.site | quote }}
             - name: NODE_ID
@@ -88,18 +100,17 @@ spec:
           {{- if $edge }}
           volumeMounts:
             - {name: config, mountPath: /etc/nginx/conf.d, readOnly: true}
-          {{- else if or $agent (eq $name "round-service") }}
-          volumeMounts:
-            - {name: mtls, mountPath: /etc/probes/tls, readOnly: true}
-          {{- end }}
-      {{- if $edge }}
+        - name: nginx-exporter
+          image: nginx/nginx-prometheus-exporter:1.4.2
+          args: ["--nginx.scrape-uri=http://127.0.0.1:8082/status", "--web.listen-address=:9090"]
+          ports:
+            - {name: metrics, containerPort: 9090}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 100m, memory: 64Mi}
       volumes:
         - name: config
           configMap: {name: gateway}
-      {{- else if or $agent (eq $name "round-service") }}
-      volumes:
-        - name: mtls
-          secret: {secretName: {{ $name }}-tls}
       {{- end }}
 {{- if or $edge $agent (eq $name "monitor-api") }}
 ---
@@ -113,7 +124,7 @@ spec:
   {{- end }}
   selector: {{ $labels | toJson }}
   ports:
-    - {name: {{ if $agent }}https{{ else }}http{{ end }}, port: {{ $v.port }}, targetPort: {{ $v.port }}}
+    - {name: http, port: {{ $v.port }}, targetPort: {{ $v.port }}}
 {{- end }}
 {{- if $hpa }}
 ---

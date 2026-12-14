@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: telemetry-prod-eu
+  namespace: argocd
+spec:
+  project: telemetry-prod
+  sources:
+    - repoURL: https://github.com/EternalMech/highload-monitoring.git
+      targetRevision: main
+      path: monitoring/telemetry
+  destination:
+    server: https://monitor-prod-eu.example.com
+    namespace: istio-ingress
+  syncPolicy:
+    syncOptions:
+      - FailOnSharedResource=true
+      - PruneLast=true

@@ -1,0 +1,99 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: s3-gateway
+  labels: {release: monitoring}
+spec:
+  groups:
+    - name: s3.burn
+      interval: 30s
+      rules:
+        - record: s3:availability_burn:rate5m
+          expr: |
+            ((sum(rate(istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"5..|0|429"}[5m])) or vector(0))
+            / (sum(rate(istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"2..|5..|0|429"}[5m])) > 0)) / 0.001
+        - record: s3:availability_burn:rate1h
+          expr: |
+            ((sum(rate(istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"5..|0|429"}[1h])) or vector(0))
+            / (sum(rate(istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"2..|5..|0|429"}[1h])) > 0)) / 0.001
+        - record: s3:latency_burn:rate5m
+          expr: |
+            (1 - sum(rate(istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"2..",le=~"1000([.]0+)?"}[5m]))
+            / (sum(rate(istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"2..",le="+Inf"}[5m])) > 0)) / 0.01
+        - record: s3:latency_burn:rate30m
+          expr: |
+            (1 - sum(rate(istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"2..",le=~"1000([.]0+)?"}[30m]))
+            / (sum(rate(istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"2..",le="+Inf"}[30m])) > 0)) / 0.01
+        - alert: S3AvailabilityBurn
+          expr: s3:availability_burn:rate1h > 14.4 and s3:availability_burn:rate5m > 14.4
+          labels: {severity: page, scenario: S3}
+          annotations:
+            summary: "S3, список состояний. Доступность падает, бюджет ошибок расходуется быстрее 14,4 нормы за 1 ч и 5 мин."
+        - alert: S3LatencyBurn
+          expr: s3:latency_burn:rate30m > 6 and s3:latency_burn:rate5m > 6
+          labels: {severity: page, scenario: S3}
+          annotations:
+            summary: "S3, список состояний. Более 6% успешных ответов дольше 1 с за 30 и 5 мин."
+    # Subquery steps align independently of the rule group's scheduling offset.
+    - name: s3.calendar
+      interval: 1h
+      rules:
+        - record: s3:valid:increase1h
+          expr: |
+            last_over_time((
+              sum(increase(istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"2..|5..|0|429"}[1h]))
+              or 0 * sum(max_over_time(up{scrape_source="public_ingress"}[1h]) == 1)
+            )[1h:1h])
+        - record: s3:failed:increase1h
+          expr: |
+            last_over_time((
+              sum(increase(istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"5..|0|429"}[1h]))
+              or 0 * sum(max_over_time(up{scrape_source="public_ingress"}[1h]) == 1)
+            )[1h:1h])
+        - record: s3:success:increase1h
+          expr: |
+            last_over_time((
+              sum(increase(istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"2..",le="+Inf"}[1h]))
+              or 0 * sum(max_over_time(up{scrape_source="public_ingress"}[1h]) == 1)
+            )[1h:1h])
+        - record: s3:fast:increase1h
+          expr: |
+            last_over_time((
+              sum(increase(istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code=~"2..",le=~"1000([.]0+)?"}[1h]))
+              or 0 * sum(max_over_time(up{scrape_source="public_ingress"}[1h]) == 1)
+            )[1h:1h])
+        - record: s3:latency_bad:day
+          expr: |
+            (1 - sum_over_time(s3:fast:increase1h[1d])
+              / (sum_over_time(s3:success:increase1h[1d]) > 0))
+            and (count_over_time(s3:success:increase1h[1d]) == 24)
+            and (count_over_time(s3:fast:increase1h[1d]) == 24)
+            and (hour() == 0)
+        - record: s3:availability_bad:month
+          expr: |
+            (
+              (sum_over_time(s3:failed:increase1h[28d])
+                / (sum_over_time(s3:valid:increase1h[28d]) > 0)
+                and (count_over_time(s3:valid:increase1h[28d]) == 672)
+                and (count_over_time(s3:failed:increase1h[28d]) == 672)
+                and (days_in_month(vector(time() - 86400)) == 28))
+              or
+              (sum_over_time(s3:failed:increase1h[29d])
+                / (sum_over_time(s3:valid:increase1h[29d]) > 0)
+                and (count_over_time(s3:valid:increase1h[29d]) == 696)
+                and (count_over_time(s3:failed:increase1h[29d]) == 696)
+                and (days_in_month(vector(time() - 86400)) == 29))
+              or
+              (sum_over_time(s3:failed:increase1h[30d])
+                / (sum_over_time(s3:valid:increase1h[30d]) > 0)
+                and (count_over_time(s3:valid:increase1h[30d]) == 720)
+                and (count_over_time(s3:failed:increase1h[30d]) == 720)
+                and (days_in_month(vector(time() - 86400)) == 30))
+              or
+              (sum_over_time(s3:failed:increase1h[31d])
+                / (sum_over_time(s3:valid:increase1h[31d]) > 0)
+                and (count_over_time(s3:valid:increase1h[31d]) == 744)
+                and (count_over_time(s3:failed:increase1h[31d]) == 744)
+                and (days_in_month(vector(time() - 86400)) == 31))
+            )
+            and (day_of_month() == 1) and (hour() == 0)

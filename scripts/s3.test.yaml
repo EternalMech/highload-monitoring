@@ -1,0 +1,78 @@
+rule_files: [s3.yaml]
+evaluation_interval: 1h
+fuzzy_compare: true
+tests:
+  - name: sustained failures and slow requests
+    interval: 15s
+    input_series:
+      - series: 'istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="200"}'
+        values: '0+98x240'
+      - series: 'istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="503"}'
+        values: '0+2x240'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="200",le="1000.0"}'
+        values: '0+88x240'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="200",le="+Inf"}'
+        values: '0+98x240'
+      - series: 'istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="400"}'
+        values: '0+2000x240'
+      - series: 'istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="other",response_code="200"}'
+        values: '0+2000x240'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: S3AvailabilityBurn
+        exp_alerts:
+          - exp_labels: {severity: page, scenario: S3}
+            exp_annotations:
+              summary: "S3, список состояний. Доступность падает, бюджет ошибок расходуется быстрее 14,4 нормы за 1 ч и 5 мин."
+      - eval_time: 1h
+        alertname: S3LatencyBurn
+        exp_alerts:
+          - exp_labels: {severity: page, scenario: S3}
+            exp_annotations:
+              summary: "S3, список состояний. Более 6% успешных ответов дольше 1 с за 30 и 5 мин."
+  - name: only the short window burns
+    interval: 15s
+    input_series:
+      - series: 'istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="200"}'
+        values: '0+100x220 22098+98x19'
+      - series: 'istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="503"}'
+        values: '0+0x220 2+2x19'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="200",le="1000.0"}'
+        values: '0+100x220 22088+88x19'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="200",le="+Inf"}'
+        values: '0+100x220 22098+98x19'
+    alert_rule_test:
+      - {eval_time: 1h, alertname: S3AvailabilityBurn, exp_alerts: []}
+      - {eval_time: 1h, alertname: S3LatencyBurn, exp_alerts: []}
+    promql_expr_test:
+      - expr: s3:availability_burn:rate5m
+        eval_time: 1h
+        exp_samples:
+          - {labels: "s3:availability_burn:rate5m{}", value: 20}
+  - name: full UTC day and January, then February
+    interval: 15m
+    input_series:
+      - series: 'istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="200"}'
+        values: '0+99x5664'
+      - series: 'istio_requests_total{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="503"}'
+        values: '0+1x5664'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="200",le="1000.0"}'
+        values: '0+90x5664'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="public_ingress",reporter="source",scenario="S3",response_code="200",le="+Inf"}'
+        values: '0+99x5664'
+    promql_expr_test:
+      - expr: s3:latency_bad:day
+        eval_time: 24h
+        exp_samples:
+          - {labels: "s3:latency_bad:day{}", value: 0.09090909090909094}
+      - expr: s3:availability_bad:month
+        eval_time: 30d
+        exp_samples: []
+      - expr: s3:availability_bad:month
+        eval_time: 31d
+        exp_samples:
+          - {labels: "s3:availability_bad:month{}", value: 0.01}
+      - expr: s3:availability_bad:month
+        eval_time: 59d
+        exp_samples:
+          - {labels: "s3:availability_bad:month{}", value: 0.01}

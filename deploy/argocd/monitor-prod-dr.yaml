@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitor-prod-dr
+  namespace: argocd
+spec:
+  project: monitor-prod
+  sources:
+    - repoURL: https://github.com/EternalMech/highload-monitoring.git
+      targetRevision: main
+      path: deploy
+      helm:
+        releaseName: monitor
+        valueFiles: [values-prod.yaml]
+        parameters:
+          - {name: global.site, value: dr}
+    - repoURL: https://github.com/EternalMech/highload-monitoring.git
+      targetRevision: main
+      path: monitoring/scrape
+      directory:
+        include: "*.yaml"
+    - repoURL: https://github.com/EternalMech/highload-monitoring.git
+      targetRevision: main
+      path: monitoring/rules
+  destination:
+    server: https://monitor-prod-dr.example.com
+    namespace: monitor
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      namespace: monitor
+      name: monitor-api
+      jsonPointers: [/spec/replicas]
+  syncPolicy:
+    syncOptions:
+      - FailOnSharedResource=true
+      - PruneLast=true
+      - RespectIgnoreDifferences=true

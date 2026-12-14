@@ -1,0 +1,95 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: monitor-dev
+  namespace: argocd
+spec:
+  sourceRepos: [https://github.com/EternalMech/highload-monitoring.git]
+  destinations:
+    - {server: https://monitor-dev-eu.example.com, namespace: monitor}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: "", kind: ServiceAccount}
+    - {group: "", kind: ConfigMap}
+    - {group: "apps", kind: Deployment}
+    - {group: "apps", kind: StatefulSet}
+    - {group: "networking.istio.io", kind: Gateway}
+    - {group: "networking.istio.io", kind: VirtualService}
+    - {group: "networking.istio.io", kind: DestinationRule}
+    - {group: "security.istio.io", kind: PeerAuthentication}
+    - {group: "monitoring.coreos.com", kind: PodMonitor}
+    - {group: "monitoring.coreos.com", kind: PrometheusRule}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: telemetry-dev
+  namespace: argocd
+spec:
+  sourceRepos: [https://github.com/EternalMech/highload-monitoring.git]
+  destinations:
+    - {server: https://monitor-dev-eu.example.com, namespace: istio-ingress}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "telemetry.istio.io", kind: Telemetry}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: monitor-prod
+  namespace: argocd
+spec:
+  sourceRepos: [https://github.com/EternalMech/highload-monitoring.git]
+  destinations:
+    - {server: https://monitor-prod-eu.example.com, namespace: monitor}
+    - {server: https://monitor-prod-dr.example.com, namespace: monitor}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: "", kind: ServiceAccount}
+    - {group: "", kind: ConfigMap}
+    - {group: "apps", kind: Deployment}
+    - {group: "apps", kind: StatefulSet}
+    - {group: "policy", kind: PodDisruptionBudget}
+    - {group: "autoscaling", kind: HorizontalPodAutoscaler}
+    - {group: "networking.istio.io", kind: Gateway}
+    - {group: "networking.istio.io", kind: VirtualService}
+    - {group: "networking.istio.io", kind: DestinationRule}
+    - {group: "networking.istio.io", kind: ServiceEntry}
+    - {group: "security.istio.io", kind: PeerAuthentication}
+    - {group: "monitoring.coreos.com", kind: PodMonitor}
+    - {group: "monitoring.coreos.com", kind: PrometheusRule}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: telemetry-prod
+  namespace: argocd
+spec:
+  sourceRepos: [https://github.com/EternalMech/highload-monitoring.git]
+  destinations:
+    - {server: https://monitor-prod-eu.example.com, namespace: istio-ingress}
+    - {server: https://monitor-prod-dr.example.com, namespace: istio-ingress}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "telemetry.istio.io", kind: Telemetry}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: monitor-remote
+  namespace: argocd
+spec:
+  sourceRepos: [https://github.com/EternalMech/highload-monitoring.git]
+  destinations:
+    - {server: https://monitor-prod-us.example.com, namespace: monitor}
+    - {server: https://monitor-prod-asia.example.com, namespace: monitor}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: "", kind: ServiceAccount}
+    - {group: "apps", kind: StatefulSet}
+    - {group: "policy", kind: PodDisruptionBudget}
+    - {group: "security.istio.io", kind: PeerAuthentication}
+    - {group: "monitoring.coreos.com", kind: PodMonitor}

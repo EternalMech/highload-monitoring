@@ -1,0 +1,2 @@
+image: registry.example.com/monitoring/probe-agent:1.0.0
+port: 8443

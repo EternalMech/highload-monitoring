@@ -1,0 +1,19 @@
+autoscaling: {enabled: false}
+replicaCount: 3
+resources:
+  requests: {cpu: 400m, memory: 384Mi}
+service:
+  type: LoadBalancer
+  ports:
+    - {name: https, protocol: TCP, port: 443, targetPort: 443}
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: nlb
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+podDisruptionBudget: {maxUnavailable: 1}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    nodeTaintsPolicy: Honor
+    labelSelector:
+      matchLabels: {app: istio-ingressgateway}

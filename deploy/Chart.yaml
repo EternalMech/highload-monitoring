@@ -1,0 +1,15 @@
+apiVersion: v2
+name: monitoring
+type: application
+version: 0.1.0
+dependencies:
+  - name: gateway
+    version: 0.1.0
+  - name: monitor-api
+    version: 0.1.0
+  - name: round-service
+    version: 0.1.0
+  - name: mailer
+    version: 0.1.0
+  - name: probe-agent
+    version: 0.1.0

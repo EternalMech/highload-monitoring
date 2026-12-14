@@ -1,0 +1,31 @@
+global:
+  env: dev
+  host: dev.monitor.example.com
+  pdb: false
+  spread: false
+gateway:
+  replicas: 1
+  resources:
+    requests: {cpu: 125m, memory: 128Mi}
+    limits: {cpu: 250m, memory: 256Mi}
+monitor-api:
+  replicas: 1
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+  hpa: {enabled: false}
+round-service:
+  replicas: 1
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+mailer:
+  replicas: 1
+  resources:
+    requests: {cpu: 125m, memory: 128Mi}
+    limits: {cpu: 250m, memory: 256Mi}
+probe-agent:
+  replicas: 1
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}

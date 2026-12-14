@@ -1,0 +1,53 @@
+{{- define "monitor.nginx" -}}
+limit_req_zone $binary_remote_addr zone=api:10m rate=1000r/s;
+server {
+    listen 8080;
+    location = /readyz { return 200; }
+    location = /livez { return 200; }
+    location /v1/ {
+        limit_req zone=api burst=200 nodelay;
+        limit_req_status 429;
+        proxy_next_upstream off;
+        proxy_buffering off;
+        proxy_read_timeout 5s;
+        proxy_pass http://monitor-api:8080;
+    }
+}
+{{- end }}
+{{- if has .Values.global.site (list "eu" "dr") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway
+data:
+  default.conf: |
+    {{- include "monitor.nginx" . | nindent 4 }}
+---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: public-api
+spec:
+  selector: {istio: ingressgateway}
+  servers:
+    - port: {number: 443, name: https, protocol: HTTPS}
+      hosts: [{{ .Values.global.host | quote }}]
+      tls: {mode: SIMPLE, credentialName: public-api-tls}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: public-api
+spec:
+  hosts: [{{ .Values.global.host | quote }}]
+  gateways: [public-api]
+  http:
+    - match:
+        - uri: {prefix: /v1/}
+      route:
+        - destination:
+            host: gateway.{{ .Release.Namespace }}.svc.cluster.local
+            port: {number: 8080}
+      retries: {attempts: 0}
+      timeout: 5s
+{{- end }}

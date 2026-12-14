@@ -1,0 +1,11 @@
+autoscaling: {enabled: false}
+replicaCount: 1
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+service:
+  type: LoadBalancer
+  ports:
+    - {name: https, protocol: TCP, port: 443, targetPort: 443}
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: nlb
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"

@@ -1,0 +1,11 @@
+autoscaleEnabled: false
+replicaCount: 1
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+global:
+  defaultPodDisruptionBudget: {enabled: false}
+  proxy:
+    startupProbe: {enabled: true, failureThreshold: 120}
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: "2", memory: 1024Mi}

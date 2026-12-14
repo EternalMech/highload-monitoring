@@ -1,0 +1,4 @@
+global:
+  site: eu
+  probeRegions: {eu: eu, dr: eu, us: na, asia: asia}
+  allowedSources: [10.10.0.0/16, 10.11.0.0/16]

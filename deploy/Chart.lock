@@ -1,0 +1,18 @@
+dependencies:
+- name: gateway
+  repository: ""
+  version: 0.1.0
+- name: monitor-api
+  repository: ""
+  version: 0.1.0
+- name: round-service
+  repository: ""
+  version: 0.1.0
+- name: mailer
+  repository: ""
+  version: 0.1.0
+- name: probe-agent
+  repository: ""
+  version: 0.1.0
+digest: sha256:3e0818f44870b468e6e0d4a6669010d8c8d0c5306bdf297da41b419fe58a97f1
+generated: "2026-12-14T18:42:06.631647+03:00"

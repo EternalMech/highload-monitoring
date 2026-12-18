@@ -1,6 +1,10 @@
 {{- define "monitor.nginx" -}}
 limit_req_zone $binary_remote_addr zone=api:10m rate=1000r/s;
 server {
+    listen 127.0.0.1:8082;
+    location = /status { stub_status; }
+}
+server {
     listen 8080;
     location = /readyz { return 200; }
     location = /livez { return 200; }
@@ -10,6 +14,7 @@ server {
         proxy_next_upstream off;
         proxy_buffering off;
         proxy_read_timeout 5s;
+        proxy_set_header Host monitor-api.{{ .Release.Namespace }}.svc.cluster.local;
         proxy_pass http://monitor-api:8080;
     }
 }
@@ -33,21 +38,4 @@ spec:
     - port: {number: 443, name: https, protocol: HTTPS}
       hosts: [{{ .Values.global.host | quote }}]
       tls: {mode: SIMPLE, credentialName: public-api-tls}
----
-apiVersion: networking.istio.io/v1
-kind: VirtualService
-metadata:
-  name: public-api
-spec:
-  hosts: [{{ .Values.global.host | quote }}]
-  gateways: [public-api]
-  http:
-    - match:
-        - uri: {prefix: /v1/}
-      route:
-        - destination:
-            host: gateway.{{ .Release.Namespace }}.svc.cluster.local
-            port: {number: 8080}
-      retries: {attempts: 0}
-      timeout: 5s
 {{- end }}

@@ -1,0 +1,45 @@
+{{- if has .Values.global.site (list "eu" "dr") }}
+{{- $api := printf "monitor-api.%s.svc.cluster.local" .Release.Namespace }}
+{{- $gateway := printf "gateway.%s.svc.cluster.local" .Release.Namespace }}
+{{- range $edge := list true false }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ ternary "public-api" "monitor-api" $edge }}
+spec:
+  hosts: [{{ ternary $.Values.global.host $api $edge | quote }}]
+  gateways: [{{ ternary "public-api" "mesh" $edge }}]
+  http:
+    - name: states
+      match:
+        - method: {exact: GET}
+          uri: {regex: '^/v1/(projects/[^/]+/monitors|admin/probe-nodes)$'}
+      timeout: {{ ternary "1000ms" "750ms" $edge }}
+      retries: {attempts: 0}
+      route: &backend
+        - destination:
+            host: {{ ternary $gateway $api $edge }}
+            port: {number: 8080}
+    - name: history
+      match:
+        - method: {exact: GET}
+          uri: {regex: '^/v1/projects/[^/]+/monitors/[^/]+/history$'}
+      timeout: {{ ternary "2000ms" "1600ms" $edge }}
+      retries: {attempts: 0}
+      route: *backend
+    - name: settings
+      match:
+        - method: {regex: '^(POST|PUT|DELETE)$'}
+          uri: {prefix: /v1/}
+      timeout: {{ ternary "1500ms" "1200ms" $edge }}
+      retries: {attempts: 0}
+      route: *backend
+    - name: unsupported
+      match:
+        - uri: {prefix: /v1/}
+      timeout: 750ms
+      retries: {attempts: 0}
+      route: *backend
+{{- end }}
+{{- end }}

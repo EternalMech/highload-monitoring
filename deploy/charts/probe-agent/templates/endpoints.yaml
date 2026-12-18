@@ -1,20 +1,23 @@
-{{- if has .Values.global.site (list "us" "asia") }}
+{{- $remote := has .Values.global.site (list "us" "asia") }}
 {{- range $index := until (int .Values.replicas) }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: probe-agent-{{ $index }}
+  {{- if $remote }}
   annotations:
     service.beta.kubernetes.io/aws-load-balancer-type: nlb
     service.beta.kubernetes.io/aws-load-balancer-internal: "true"
     service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+  {{- end }}
 spec:
+  {{- if $remote }}
   type: LoadBalancer
   loadBalancerSourceRanges: {{ $.Values.global.allowedSources | toJson }}
+  {{- end }}
   selector:
     statefulset.kubernetes.io/pod-name: probe-agent-{{ $index }}
   ports:
-    - {name: https, port: 443, targetPort: https}
-{{- end }}
+    - {name: http, port: {{ if $remote }}443{{ else }}8081{{ end }}, targetPort: http}
 {{- end }}

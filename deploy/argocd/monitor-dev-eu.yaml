@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitor-dev-eu
+  namespace: argocd
+spec:
+  project: monitor-dev
+  sources:
+    - repoURL: https://github.com/EternalMech/highload-monitoring.git
+      targetRevision: main
+      path: deploy
+      helm:
+        releaseName: monitor
+        valueFiles: [values-dev.yaml]
+        parameters:
+          - {name: global.site, value: eu}
+    - repoURL: https://github.com/EternalMech/highload-monitoring.git
+      targetRevision: main
+      path: monitoring/scrape
+      directory:
+        include: "*.yaml"
+    - repoURL: https://github.com/EternalMech/highload-monitoring.git
+      targetRevision: main
+      path: monitoring/rules
+  destination:
+    server: https://monitor-dev-eu.example.com
+    namespace: monitor
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions:
+      - FailOnSharedResource=true
+      - PruneLast=true

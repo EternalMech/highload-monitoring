@@ -1,0 +1,59 @@
+{{- if has .Values.global.site (list "eu" "dr") }}
+{{- range $region := prepend .Values.global.remoteZones "eu" }}
+{{- range $n := until (int $.Values.replicas) }}
+{{- $id := printf "probe-%s-%d" $region $n }}
+{{- $host := printf "probe-agent-%d.%s.svc.cluster.local" $n $.Release.Namespace }}
+{{- if ne $region "eu" }}
+{{- $host = printf "%s.%s" $id $.Values.global.probeDomain }}
+---
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: {{ $id }}
+spec:
+  hosts: [{{ $host }}]
+  location: MESH_INTERNAL
+  resolution: DNS
+  ports:
+    - {name: http-probe, number: 8081, protocol: HTTP, targetPort: 443}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: {{ $id }}
+spec:
+  host: {{ $host }}
+  trafficPolicy:
+    tls:
+      mode: ISTIO_MUTUAL
+      subjectAltNames: ["spiffe://cluster.local/ns/{{ $.Release.Namespace }}/sa/probe-agent"]
+{{- end }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ $id }}
+spec:
+  hosts: [{{ $host }}]
+  gateways: [mesh]
+  http:
+    - name: run
+      match:
+        - method: {exact: POST}
+          uri: {exact: /internal/probes}
+      timeout: 6800ms
+      retries: {attempts: 0}
+      route: &agent
+        - destination:
+            host: {{ $host }}
+            port: {number: 8081}
+    - name: health
+      match:
+        - method: {exact: GET}
+          uri: {exact: /internal/health}
+      timeout: 1000ms
+      retries: {attempts: 0}
+      route: *agent
+{{- end }}
+{{- end }}
+{{- end }}

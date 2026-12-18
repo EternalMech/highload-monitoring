@@ -1,5 +1,6 @@
 global:
   env: prod
+  remoteZones: [na, asia]
   host: monitor.example.com
   pdb: true
   spread: true

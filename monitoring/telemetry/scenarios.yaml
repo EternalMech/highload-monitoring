@@ -1,0 +1,22 @@
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: public-scenarios
+  namespace: istio-ingress
+spec:
+  selector:
+    matchLabels: {istio: ingressgateway}
+  metrics:
+    - providers:
+        - name: prometheus
+      overrides:
+        - match: {metric: REQUEST_COUNT}
+          tagOverrides: &scenario
+            scenario:
+              operation: UPSERT
+              value: >-
+                request.method == 'GET' &&
+                request.url_path.matches('^/v1/(projects/[^/]+/monitors|admin/probe-nodes)$')
+                ? 'S3' : 'other'
+        - match: {metric: REQUEST_DURATION}
+          tagOverrides: *scenario

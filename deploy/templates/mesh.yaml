@@ -1,0 +1,37 @@
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+spec:
+  mtls: {mode: STRICT}
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: app-metrics
+spec:
+  selector:
+    matchLabels: {monitoring.example.com/scrape: "true"}
+  mtls: {mode: STRICT}
+  portLevelMtls:
+    "9090": {mode: DISABLE}
+{{- if has .Values.global.site (list "eu" "dr") }}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: monitor-api
+spec:
+  host: monitor-api.{{ .Release.Namespace }}.svc.cluster.local
+  trafficPolicy:
+    tls: {mode: ISTIO_MUTUAL}
+    loadBalancer: {simple: LEAST_REQUEST}
+    connectionPool:
+      tcp: {maxConnections: 512, connectTimeout: 200ms}
+      http: {http1MaxPendingRequests: 64, http2MaxRequests: 512}
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 33
+{{- end }}

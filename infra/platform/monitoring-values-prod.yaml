@@ -15,8 +15,11 @@ prometheusOperator:
 prometheus:
   enabled: true
   prometheusSpec:
+    externalLabels: {environment: prod}
+    alertingEndpoints:
+      - {namespace: monitoring, name: alertmanager, port: web, apiVersion: v2}
     replicas: 2
-    retention: 15d
+    retention: 35d
     retentionSize: 80GB
     resources:
       requests: {cpu: 800m, memory: 3Gi}
